@@ -628,7 +628,11 @@ async function conversar(usuario, contexto, mensagens, ctx) {
     for (const pedido of pedidos) resultados.push(await executar(usuario.id, pedido, ctx));
     mensagens.push({ role: 'user', content: resultados });
   }
-  return resposta.stop_reason === 'refusal' ? TEXTOS.recusou : textoDa(resposta) || TEXTOS.falhou;
+  if (resposta.stop_reason === 'refusal') return TEXTOS.recusou;
+  const texto = textoDa(resposta);
+  // Sem texto (voltas esgotadas, max_tokens gasto pensando...) também vira "falhou": registra o porquê.
+  if (!texto) console.error('WhatsApp: resposta sem texto do Claude', { stopReason: resposta.stop_reason, blocos: resposta.content.map((b) => b.type) });
+  return texto || TEXTOS.falhou;
 }
 
 /** Responde ao "SIM"/"NÃO" sem o Claude; null se nada esperava confirmação. Fica no histórico. */

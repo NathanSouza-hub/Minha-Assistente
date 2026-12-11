@@ -499,6 +499,9 @@ async function resumo(usuarioId, entrada, ctx) {
 }
 
 // ——— Ferramentas (o que a IA vê) ———
+// Sem `strict`: com ele a API aceita no máximo 16 parâmetros "ou nulo" no pedido todo, e só estas
+// têm 29 (400 "too many parameters with union types"). A entrada já passa pelo Zod (`conferir`),
+// e o erro volta ao Claude como is_error para ele corrigir. Os lançamentos continuam com strict.
 
 const objeto = (properties) => ({ type: 'object', additionalProperties: false, required: Object.keys(properties), properties });
 
@@ -507,7 +510,6 @@ const FERRAMENTAS = [
     name: 'consultar_gastos',
     description:
       'Quanto a pessoa gastou (contas pagas) num período, no total, por categoria ou numa categoria; ou as compras feitas num cartão de crédito ("o que passei no cartão Picpay?").',
-    strict: true,
     input_schema: objeto({
       ...camposPeriodo(),
       categoria: nulo('string', 'Nome da categoria, se a pessoa pediu uma; null = todas.'),
@@ -517,7 +519,6 @@ const FERRAMENTAS = [
   {
     name: 'consultar_contas',
     description: 'Contas a pagar: vencidas e não pagas ("tem conta atrasada?"), a vencer num período ("o que vence essa semana?") ou já pagas.',
-    strict: true,
     input_schema: objeto({
       situacao: { type: 'string', enum: ['vencidas', 'a_pagar', 'pagas'] },
       ...camposPeriodo({ opcional: true, padrao: ' null = vencidas: todas; a_pagar: próximos 30 dias; pagas: este mês.' }),
@@ -526,13 +527,11 @@ const FERRAMENTAS = [
   {
     name: 'consultar_equipe',
     description: 'Pagamentos feitos à Equipe (funcionários) num período, de todos ou de uma pessoa ("quanto paguei ao Maurício em outubro?").',
-    strict: true,
     input_schema: objeto({ ...camposPeriodo(), nome: nulo('string', 'Nome da pessoa da Equipe; null = todos.') }),
   },
   {
     name: 'consultar_agenda',
     description: 'Compromissos (consultas, exames, reuniões) de um dia ou período, ou a data de um compromisso pelo nome ("quando é minha consulta?").',
-    strict: true,
     input_schema: objeto({
       ...camposPeriodo({ opcional: true, padrao: ' null = próximos 7 dias.' }),
       busca: nulo('string', 'Palavra para achar o compromisso pelo nome ("dentista", "consulta"); null = listar o período.'),
@@ -541,13 +540,11 @@ const FERRAMENTAS = [
   {
     name: 'consultar_remedios',
     description: 'Remédios de um dia: horários, doses e o que já foi tomado.',
-    strict: true,
     input_schema: objeto({ data: nulo('string', 'AAAA-MM-DD; null = hoje.') }),
   },
   {
     name: 'consultar_tarefas',
     description: 'Tarefas pendentes, atrasadas ou feitas; num dia só, também a rotina do dia.',
-    strict: true,
     input_schema: objeto({
       situacao: { type: 'string', enum: ['pendentes', 'atrasadas', 'concluidas', 'todas'] },
       ...camposPeriodo({ opcional: true, padrao: ' null = hoje (atrasadas: ignora o período).' }),
@@ -556,19 +553,16 @@ const FERRAMENTAS = [
   {
     name: 'consultar_viagens',
     description: 'Próximas viagens cadastradas (destino, datas, hospedagem, transporte).',
-    strict: true,
     input_schema: objeto({}),
   },
   {
     name: 'consultar_compras',
     description: 'O que falta comprar na lista de compras.',
-    strict: true,
     input_schema: objeto({}),
   },
   {
     name: 'resumo',
     description: 'Resumo do dia ("como está meu dia?") ou da semana ("resumo da semana"): compromissos, remédios, rotina, tarefas e contas.',
-    strict: true,
     input_schema: objeto({
       alcance: { type: 'string', enum: ['dia', 'semana'] },
       data: nulo('string', 'AAAA-MM-DD do dia (ou de um dia da semana); null = hoje.'),
