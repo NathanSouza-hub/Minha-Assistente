@@ -102,7 +102,12 @@ test('"almoço 45,90" vira conta paga em Outros, e o Claude confirma', async () 
   assert.match(primeira.system, /secretária pessoal de Ana/);
   assert.match(primeira.system, /Categorias: Contas residenciais, Alimentação, Transporte, Saúde, Casa, Contas fixas, Lazer, Outros\./);
   assert.deepEqual(primeira.messages, [{ role: 'user', content: 'almoço 45,90' }]);
-  assert.ok(primeira.tools.every((f) => f.strict));
+  // Lançamentos com strict, consultas sem; a API recusa (400) mais de 16 parâmetros "ou nulo" nos strict.
+  const estritas = primeira.tools.filter((f) => f.strict);
+  assert.ok(estritas.some((f) => f.name === 'lancar_conta'));
+  assert.ok(!primeira.tools.some((f) => f.strict && f.name.startsWith('consultar_')));
+  const unioes = estritas.flatMap((f) => Object.values(f.input_schema.properties)).filter((p) => p.anyOf || Array.isArray(p.type));
+  assert.ok(unioes.length <= 16, `${unioes.length} parâmetros com união nas ferramentas strict`);
 
   // A volta seguinte leva o pedido inteiro (com o thinking) e o resultado da ferramenta.
   assert.equal(segunda.messages[1].content[0].type, 'thinking');
